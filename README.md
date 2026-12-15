@@ -65,7 +65,7 @@ Open the local URL printed in the terminal (by default **http://localhost:8501**
 ## Login Credentials
 
 - **Username:** `admin`
-- **Password:** `quantum_secure`
+- **Password:** `1234`
 
 > **Tip:** Clicking **Simulate Brute Force Attack** on the login page intentionally triggers the security lockout after repeated failed attempts. If you get locked out, click **System Reset** in the sidebar (or refresh/restart the app) to reset the session.
 

@@ -193,7 +193,7 @@ class AuthGuard:
             if self.is_locked_out:
                 raise SecurityLockoutError("System is currently locked out due to suspicious activity.")
 
-            if username == "admin" and password == "quantum_secure":
+            if username == "admin" and password == "1234":
                 logging.info(f"Successful Login: {username}")
                 return True
             else:
