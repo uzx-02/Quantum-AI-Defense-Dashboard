@@ -20,6 +20,10 @@ __pycache__/
 
 # Logs
 *.log
+build/
+dist/
+release/
+*.spec
 
 # IDE & Editor Settings
 .vscode/

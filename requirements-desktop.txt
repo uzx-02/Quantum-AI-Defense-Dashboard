@@ -1,0 +1,3 @@
+# Build-time dependencies for the Windows desktop package.
+pyinstaller>=6.11,<7
+pywebview>=5.4,<7

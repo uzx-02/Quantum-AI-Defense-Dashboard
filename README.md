@@ -60,6 +60,16 @@ python -m streamlit run app.py
 
 Open the local URL printed in the terminal (by default **http://localhost:8501**).
 
+### Windows desktop installer
+
+The desktop build opens in its own Windows window; users do not need to open a browser. On a Windows build machine, first create the virtual environment as above, then run:
+
+```powershell
+.\build_windows.ps1 -Installer
+```
+
+This produces `release\QuantumAIDefenseDashboard-Setup.exe`. Run that file on a Windows 10/11 64-bit PC to install the app, including a Start-menu shortcut and an optional desktop shortcut. The build uses PyInstaller and Inno Setup; install Inno Setup before using the `-Installer` switch. The desktop app uses Microsoft Edge WebView2 (included on most current Windows installations), starts its Streamlit server on a private localhost port, and closes it when the app window closes.
+
 ---
 
 ## Login Credentials

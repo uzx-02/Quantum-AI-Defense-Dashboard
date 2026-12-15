@@ -6,6 +6,7 @@ import math
 import os
 import re
 import base64
+from pathlib import Path
 import pandas as pd
 import plotly.graph_objects as go
 import plotly.express as px
@@ -16,7 +17,10 @@ import serial.tools.list_ports
 from typing import List, Optional, Tuple, Dict, Any
 
 # --- Configuration & Logging ---
-LOG_FILE = "system_debug.log"
+APP_DATA_DIR = Path(os.getenv("LOCALAPPDATA", Path.home())) / "QuantumAIDefenseDashboard"
+APP_DATA_DIR.mkdir(parents=True, exist_ok=True)
+LOG_FILE = APP_DATA_DIR / "system_debug.log"
+PASSWORDS_FILE = Path(__file__).with_name("passwords.txt")
 
 # Configure Logging
 logging.basicConfig(
@@ -569,7 +573,7 @@ class DashboardApp:
             st.markdown("### Security Simulation")
             if st.button("Simulate Brute Force Attack"):
                 status_container = st.empty()
-                self.auth_guard.simulate_brute_force("passwords.txt", status_container)
+                self.auth_guard.simulate_brute_force(str(PASSWORDS_FILE), status_container)
                 st.warning("Brute Force Simulation Completed. Check Logs.")
 
     def render_secure_workspace(self) -> None:
