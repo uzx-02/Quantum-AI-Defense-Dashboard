@@ -57,53 +57,67 @@ class EntropyManager:
         self.ser: Optional[serial.Serial] = None
 
     def connect_hardware(self) -> None:
-        """Attempts to connect to an ESP32 or similar hardware RNG."""
+        """Find and validate an ESP32 TRNG stream at 115200 baud.
+
+        The firmware emits decimal bytes (0..255), one per line. COM5 remains
+        the first choice for compatibility, but a new Windows installation may
+        assign a different COM number, so every available serial port is
+        checked until that contract is observed.
+        """
+        if self.ser and self.ser.is_open:
+            self.ser.close()
+        self.ser = None
+
         try:
-            target_port = 'COM5'
-            
-            # Smart Auto-Retry: Check OS list first
-            available_ports = [p.device for p in serial.tools.list_ports.comports()]
-            if target_port not in available_ports:
+            ports = list(serial.tools.list_ports.comports())
+            if not ports:
                 self.mode = "PRNG_FALLBACK"
                 self.connection_status = "DISCONNECTED"
+                logging.info("No serial ports are available for a hardware entropy source.")
                 return
 
-            logging.info(f"🔌 Forcing connection to specific port: {target_port}")
-            
-            # Connect with timeout matching debug script
-            self.ser = serial.Serial(target_port, self.baud_rate, timeout=3)
-            
-            # Boot Handling: Wait for reboot and clear initial logs
-            time.sleep(2) 
-            self.ser.reset_input_buffer()
-            
-            # Give a brief moment for fresh data to arrive after reset
-            time.sleep(0.1)
-            
-            # Optimistic Connection: Assume success if port opens
-            self.mode = "TRNG_HARDWARE"
-            self.connection_status = "CONNECTED"
-            
-            # Validation: Check buffer for logging only
-            if self.ser.in_waiting > 0:
-                logging.info(f"✅ Quantum Entropy Stream Verified on {target_port}.")
-            else:
-                logging.info(f"✅ Hardware Connected on {target_port} (Buffer empty, awaiting stream...)")
+            def priority(port: Any) -> Tuple[int, str]:
+                description = f"{port.description} {port.manufacturer}".lower()
+                is_likely_usb_uart = any(token in description for token in ("esp", "cp210", "ch340", "usb", "uart"))
+                return (0 if port.device == "COM5" else 1 if is_likely_usb_uart else 2, port.device)
 
-        except serial.SerialException as e:
+            for port in sorted(ports, key=priority):
+                candidate: Optional[serial.Serial] = None
+                try:
+                    logging.info("Checking %s for the ESP32 TRNG stream.", port.device)
+                    candidate = serial.Serial(port.device, self.baud_rate, timeout=0.25)
+                    time.sleep(1.5)  # ESP32 USB serial interfaces often reset when opened.
+                    candidate.reset_input_buffer()
+
+                    samples: List[int] = []
+                    deadline = time.monotonic() + 2.0
+                    while time.monotonic() < deadline and len(samples) < 3:
+                        line = candidate.readline().decode("utf-8", errors="ignore").strip()
+                        if line.isdigit():
+                            value = int(line)
+                            if 0 <= value <= 255:
+                                samples.append(value)
+
+                    if len(samples) == 3:
+                        self.ser = candidate
+                        self.serial_port = port.device
+                        self.mode = "TRNG_HARDWARE"
+                        self.connection_status = "CONNECTED"
+                        logging.info("✅ Hardware entropy stream verified on %s.", port.device)
+                        return
+                except serial.SerialException as error:
+                    logging.debug("Could not open %s: %s", port.device, error)
+                finally:
+                    if candidate is not None and candidate is not self.ser and candidate.is_open:
+                        candidate.close()
+
             self.mode = "PRNG_FALLBACK"
-            self.connection_status = "FAILED"
-            logging.error(f"❌ Port Not Found or Connection Failed: {e}", exc_info=True)
-            if self.ser:
-                self.ser.close()
-                self.ser = None
-        except Exception as e:
+            self.connection_status = "DISCONNECTED"
+            logging.info("No serial device matched the ESP32 TRNG stream contract.")
+        except Exception as error:
             self.mode = "PRNG_FALLBACK"
             self.connection_status = "ERROR"
-            logging.critical(f"❌ Unexpected error in hardware connection: {e}", exc_info=True)
-            if self.ser:
-                self.ser.close()
-                self.ser = None
+            logging.critical("Unexpected error while detecting hardware entropy: %s", error, exc_info=True)
 
     def get_entropy_stream(self, length: int = 50, tick: int = 0) -> List[int]:
         """Returns a list of integers representing the entropy stream."""
